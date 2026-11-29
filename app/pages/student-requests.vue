@@ -20,7 +20,7 @@ const { openWithDraft } = useChatList()
 const canView = computed(() => ['teacher', 'admin_manager', 'women_admin', 'project_supervisor'].includes(role.value ?? ''))
 
 // المعلّم: حلقتُه الواحدة
-const { data: halaqa } = useLazyAsyncData('student-requests-halaqa', async () => {
+const { data: halaqa, status: halaqaStatus } = useLazyAsyncData('student-requests-halaqa', async () => {
   const me = profile.value?.id
   if (!me || !isTeacher.value) return null
   const { data } = await supabase.from('halaqat').select('id, name, gender').eq('teacher_id', me).limit(1).maybeSingle()
@@ -28,6 +28,9 @@ const { data: halaqa } = useLazyAsyncData('student-requests-halaqa', async () =>
 }, { server: false, default: () => null, watch: [() => profile.value?.id, isTeacher] })
 const halaqaId = computed(() => (isTeacher.value ? halaqa.value?.id ?? null : undefined))
 const female = computed(() => halaqa.value?.gender === 'female')
+/** معلّمٌ بلا حلقة: يُشرح له سببُ غياب زرّ الطلب بدل أن يختفي بصمت (طلب المستخدم 2026-11-29). */
+const noHalaqa = computed(() => isTeacher.value && halaqaStatus.value === 'success' && !halaqa.value)
+const teacherFemale = computed(() => profile.value?.gender === 'female')
 
 const { requests, pending, busy, addRequest, approve, reject, refresh } = useStudentRequests(halaqaId)
 const removal = useStudentRemoval()
@@ -93,6 +96,14 @@ async function confirmReject() {
       <UiSkeletonRow
         v-else-if="pending && !requests.length"
         :action="false"
+      />
+      <UiEmptyState
+        v-else-if="noHalaqa"
+        icon="i-lucide-users-round"
+        :title="teacherFemale ? 'لم تُسنَد إليكِ حلقةٌ بعد' : 'لم تُسنَد إليك حلقةٌ بعد'"
+        :description="teacherFemale
+          ? 'تُضاف الطالباتُ بعد إسناد حلقتك، فيظهر هنا زرُّ «طلبُ إضافة طالبة» — تواصلي مع الإدارة.'
+          : 'يُضاف الطلابُ بعد إسناد حلقتك، فيظهر هنا زرُّ «طلبُ إضافة طالب» — تواصل مع الإدارة.'"
       />
       <StudentRequestsList
         v-else

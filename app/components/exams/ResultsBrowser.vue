@@ -3,12 +3,14 @@
  * متصفّح نتائج الاختبارات (§4.16) — لكل الأدوار حسب النطاق (RLS يقصّ البيانات):
  * فلاتر هرمية (مشرف ميداني → حلقة) تظهر حسب الدور + ترقيم صفحات. كلُّ نتيجةٍ بدورتها ونطاقها،
  * ولا تُعرض نتيجةٌ بلا دورة. على الجوال بطاقات.
+ * وفلترُ «الأجزاء» بعدد أجزاء دورة الاختبار («3 أجزاء (120)») — طلب المستخدم 2026-11-30.
  */
 import type { Database } from '~/types/database.types'
 import { toExamCycle, type ExamCycleRow } from '~/utils/exams/cycles'
 import { examTargetText } from '~/utils/exams/nomination'
 import { EXAM_MAX_TOTAL } from '~/constants/exams'
 import { examResultStats } from '~/utils/pageStats'
+import { juzCountText } from '~/utils/statusMeta'
 
 const supabase = useSupabaseClient<Database>()
 const { handle } = useErrorHandler()
@@ -54,6 +56,8 @@ type FlatResult = {
   student: string
   title: string
   detail: string
+  /** عددُ أجزاء دورة الاختبار (28–30 ← 3). */
+  parts: number
   halqaId: string
   halqa: string
   supId: string
@@ -98,6 +102,7 @@ const allResults = computed<FlatResult[]>(() => (rawResults.value ?? []).filter(
     studentId: r.student?.id ?? '',
     student: r.student?.full_name ?? '—',
     title: t.title, detail: t.detail,
+    parts: item?.exam_cycle ? item.exam_cycle.parts_to - item.exam_cycle.parts_from + 1 : 0,
     halqaId: h?.id ?? '', halqa: h?.name ?? '—',
     supId: sup?.id ?? '', sup: sup?.full_name ?? '—',
     examiner: r.examiner?.full_name ?? '—'
@@ -107,6 +112,7 @@ const allResults = computed<FlatResult[]>(() => (rawResults.value ?? []).filter(
 // فلاتر هرمية
 const fSupervisor = ref('all')
 const fHalqa = ref('all')
+const fParts = ref('all')
 /** «الكل» يُسمّى بما يجمعه («كل الحلقات») — تقرأ القائمةُ نفسَها بلا تسمية. */
 const uniq = (arr: { id: string, label: string }[], allLabel: string) => {
   const m = new Map<string, string>()
@@ -130,15 +136,23 @@ const halqaOpts = computed(() => uniq(scopeRows.value
 watch(fSupervisor, () => {
   fHalqa.value = 'all'
 })
+/** «كل الأجزاء» ثم «3 أجزاء (120)» بالترتيب — من النتائج نفسها. */
+const partsOpts = computed(() => {
+  const m = new Map<number, number>()
+  for (const r of allResults.value) m.set(r.parts, (m.get(r.parts) ?? 0) + 1)
+  return [{ value: 'all', label: 'كل الأجزاء' }, ...[...m].sort((a, b) => a[0] - b[0])
+    .map(([n, c]) => ({ value: String(n), label: `${juzCountText(n)} (${c})` }))]
+})
 
 const results = computed(() => allResults.value.filter(r =>
   (fSupervisor.value === 'all' || r.supId === fSupervisor.value)
-  && (fHalqa.value === 'all' || r.halqaId === fHalqa.value)))
+  && (fHalqa.value === 'all' || r.halqaId === fHalqa.value)
+  && (fParts.value === 'all' || String(r.parts) === fParts.value)))
 
 const { page: resPage, pageCount: resPageCount, total: resTotal, pageSize: resPageSize, paged: resPaged, resetPage: resetResPage } = usePagination(results, 12)
 // أرقامُ النتائج المعروضة (تتبع فلترَي المشرف والحلقة)
 const stats = computed(() => examResultStats(results.value, EXAM_MAX_TOTAL))
-watch([fSupervisor, fHalqa], resetResPage)
+watch([fSupervisor, fHalqa, fParts], resetResPage)
 // تفصيلُ العلامة واختباراتُ الطالب السابقة (طلبا المستخدم 2026-10-22)
 const detailOpen = ref(false)
 const detail = ref<{ studentId: string, student: string, resultId: string } | null>(null)
@@ -149,6 +163,7 @@ function openDetail(r: FlatResult) {
 function clearResFilters() {
   fSupervisor.value = 'all'
   fHalqa.value = 'all'
+  fParts.value = 'all'
 }
 
 const columns = computed(() => [
@@ -209,8 +224,20 @@ const fmtDate = (iso: string) => iso.split('-').reverse().join('-')
           class="rf"
         />
       </UFormField>
+      <UFormField
+        label="الأجزاء"
+        :ui="{ label: 'rf-label' }"
+      >
+        <UiSelect
+          v-model="fParts"
+          :ui="{ base: 'rounded-[12px] min-h-12' }"
+          :items="partsOpts"
+          size="xl"
+          class="rf"
+        />
+      </UFormField>
       <UButton
-        v-if="fSupervisor !== 'all' || fHalqa !== 'all'"
+        v-if="fSupervisor !== 'all' || fHalqa !== 'all' || fParts !== 'all'"
         label="مسح الفلاتر"
         color="neutral"
         variant="ghost"

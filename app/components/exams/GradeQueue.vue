@@ -3,8 +3,8 @@
  * طابورُ الرصد (المختبِر لحلقاته، والمديران احتياطاً — كما يسمح RLS): البنودُ بلا نتيجة بدورتها ونطاقها
  * وحدودها من التقسيمة؛ ولا يُعرض بندٌ بلا دورة.
  * يفتح نافذةَ الرصد (ExamsGradeModal)، وللمديرَين سحبُ الترشيح المعلّق.
- * مجمّعٌ بالحلقة (طلب المستخدم 2026-11-10 — `ExamsQueueGroup`): الأطولُ انتظاراً أولاً، والدورةُ مرّةً في رأس الحلقة،
- * وفلاترُ القسم والمختبِر المسنَد والبحث والدورة في الشريط الموحّد (`useExamQueueFilters`، في الرابط).
+ * كان مجمّعاً بالحلقة (2026-11-10 — `ExamsQueueGroup`)، وصار قائمةً واحدة (`ExamsQueueList`، طلب المستخدم 2026-11-30):
+ * الأطولُ انتظاراً أولاً ولكلّ طالبٍ حلقتُه ومعلّمُه ودورتُه؛ وفلاترُ القسم والمختبِر المسنَد والبحث والدورة في الشريط الموحّد (`useExamQueueFilters`، في الرابط).
  * المختبِرُ بلا اتصال (2026-10-29): يُعرض الطابورُ من نسخة جهازه، وما رصده ينتظر الرفع في قسمٍ فوقه (لا يُرصد مرّتين)،
  * وما رفضته القاعدةُ في قسمٍ يليه. وسحبُ الترشيح يحتاج اتصالاً.
  * ويُكشف عددُ البنود (`count`) لعدّاد تبويب «الاختبارات الواردة» في الصفحة (2026-11-30).
@@ -179,7 +179,7 @@ defineExpose({ count: computed(() => items.value.length) })
       </UiHalaqaFilters>
 
       <div
-        v-if="!groups.length"
+        v-if="!visible.length"
         class="gq-empty"
       >
         <UiEmptyState
@@ -196,20 +196,14 @@ defineExpose({ count: computed(() => items.value.length) })
           @click="reset"
         />
       </div>
-      <div
+      <ExamsQueueList
         v-else
-        class="gq-groups"
-      >
-        <ExamsQueueGroup
-          v-for="g in groups"
-          :key="g.halaqaId"
-          :group="g"
-          :can-withdraw="isManager"
-          :online="online"
-          @grade="openGrade"
-          @withdraw="askWithdraw"
-        />
-      </div>
+        :items="visible"
+        :can-withdraw="isManager"
+        :online="online"
+        @grade="openGrade"
+        @withdraw="askWithdraw"
+      />
     </template>
 
     <ExamsGradeModal
@@ -237,6 +231,5 @@ defineExpose({ count: computed(() => items.value.length) })
 .gq-sum b.w-warn { color: var(--chip-warn-ink); }
 .gq-sum b.w-late { color: var(--err); }
 .gq-sum .dot { margin-inline: 6px; color: var(--ink-3); }
-.gq-groups { display: flex; flex-direction: column; gap: 14px; }
 .gq-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 8px 16px; }
 </style>

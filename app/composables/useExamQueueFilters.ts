@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import { filtersFromQuery, genderOptions, hasBothGenders, queryFromFilters } from '~/utils/halaqaFilters'
-import { ALL_CYCLES, cycleOptions, examinerOptions, filterQueue, groupQueue, queueSummary, type QueueFilters, type QueueItem } from '~/utils/exams/queueGroups'
+import { ALL_CYCLES, ALL_HALAQAT, cycleOptions, examinerOptions, filterQueue, groupQueue, halaqaOptions, queueSummary, type QueueFilters, type QueueItem } from '~/utils/exams/queueGroups'
 
 /** قيمةُ الدورة من الرابط (`?c=`)؛ الغائبُ «كلّ الدورات». */
 export function cycleFromQuery(v: unknown): string {
@@ -8,7 +8,7 @@ export function cycleFromQuery(v: unknown): string {
 }
 
 /**
- * فلاترُ طابور الرصد (القسم · المختبِر المسنَد · البحث · الدورة) في الرابط فوق بنود الطابور، والمجموعاتُ بالحلقة
+ * فلاترُ طابور الرصد (القسم · المختبِر المسنَد · البحث · الدورة · الحلقة `?h=`) في الرابط فوق بنود الطابور، والمجموعاتُ بالحلقة
  * وخلاصتُها على المعروض. الفلترُ الذي لا يفرّق شيئاً يُخفى (المختبِرُ يرى حلقاته وحده فلا فلترَ مختبِرٍ له).
  */
 export function useExamQueueFilters(items: Ref<QueueItem[]>) {
@@ -16,15 +16,16 @@ export function useExamQueueFilters(items: Ref<QueueItem[]>) {
   const router = useRouter()
 
   const filters = computed<QueueFilters>({
-    get: () => ({ ...filtersFromQuery(route.query), cycle: cycleFromQuery(route.query.c) }),
+    get: () => ({ ...filtersFromQuery(route.query), cycle: cycleFromQuery(route.query.c), halaqa: cycleFromQuery(route.query.h) }),
     set: (f) => {
-      void router.replace({ query: { ...route.query, ...queryFromFilters(f), c: f.cycle === ALL_CYCLES ? undefined : f.cycle } })
+      const h = !f.halaqa || f.halaqa === ALL_HALAQAT ? undefined : f.halaqa
+      void router.replace({ query: { ...route.query, ...queryFromFilters(f), c: f.cycle === ALL_CYCLES ? undefined : f.cycle, h } })
     }
   })
   const update = (patch: Partial<QueueFilters>) => {
     filters.value = { ...filters.value, ...patch }
   }
-  const reset = () => update({ gender: 'all', supervisor: 'all', query: '', cycle: ALL_CYCLES })
+  const reset = () => update({ gender: 'all', supervisor: 'all', query: '', cycle: ALL_CYCLES, halaqa: ALL_HALAQAT })
 
   const base = computed(() => filterQueue(items.value, { gender: 'all', supervisor: 'all', query: '', cycle: ALL_CYCLES }))
   const shown = computed(() => filterQueue(items.value, filters.value))
@@ -39,7 +40,10 @@ export function useExamQueueFilters(items: Ref<QueueItem[]>) {
   const showExaminer = computed(() => examinerItems.value.length > 1)
   const cycleItems = computed(() => cycleOptions(base.value))
   const showCycle = computed(() => cycleItems.value.length > 1)
+  // الحلقاتُ ضمن القسم والمختبِر والدورة المختارة (لا تتقيّد بنفسها ولا بالبحث)
+  const halaqaItems = computed(() => halaqaOptions(filterQueue(items.value, { ...filters.value, halaqa: ALL_HALAQAT, query: '' })))
+  const showHalaqa = computed(() => halaqaOptions(base.value).length > 1)
   const active = computed(() => shown.value.length !== base.value.length || !!filters.value.query.trim())
 
-  return { filters, update, reset, base, shown, groups, summary, genderItems, showGender, examinerItems, showExaminer, cycleItems, showCycle, active }
+  return { filters, update, reset, base, shown, groups, summary, genderItems, showGender, examinerItems, showExaminer, cycleItems, showCycle, halaqaItems, showHalaqa, active }
 }

@@ -64,8 +64,9 @@ export function waitLabel(days: number | null): string {
   return days <= 10 ? `منذ ${days} أيام` : `منذ ${days} يوماً`
 }
 
-/** فلاترُ الشريط الموحّد (والمسؤولُ فيها المختبِر) ومعها الدورة. */
-export interface QueueFilters extends HalaqaFilters { cycle: string }
+/** فلاترُ الشريط الموحّد (والمسؤولُ فيها المختبِر) ومعها الدورة، والحلقةُ (2026-11-30 — الغائبُ كلُّ الحلقات). */
+export interface QueueFilters extends HalaqaFilters { cycle: string, halaqa?: string }
+export const ALL_HALAQAT = 'all'
 
 /** الحلقةُ التجريبية خارج الطابور، ثم القسم والمختبِر والدورة والبحث. */
 export function filterQueue(items: QueueItem[], f: QueueFilters): QueueItem[] {
@@ -74,6 +75,7 @@ export function filterQueue(items: QueueItem[], f: QueueFilters): QueueItem[] {
     && (f.gender === 'all' || i.gender === f.gender)
     && (f.supervisor === 'all' || (f.supervisor === 'none' ? !i.examinerId : i.examinerId === f.supervisor))
     && (f.cycle === ALL_CYCLES || i.cycleId === f.cycle)
+    && (!f.halaqa || f.halaqa === ALL_HALAQAT || i.halaqaId === f.halaqa)
     && (!needle || searchKey(`${i.name} ${i.halaqa} ${i.teacher}`).includes(needle)))
 }
 
@@ -132,6 +134,17 @@ export function cycleOptions(items: QueueItem[]) {
     else map.set(i.cycleId, { label: i.title, n: 1 })
   }
   return [...map].map(([value, c]) => ({ value, label: `${c.label} (${c.n})` }))
+}
+
+/** خياراتُ الحلقة بأسمائها مرتّبةً وبعدد المنتظرين في كلٍّ (طلب المستخدم 2026-11-30). */
+export function halaqaOptions(items: QueueItem[]) {
+  const map = new Map<string, { label: string, n: number }>()
+  for (const i of items) {
+    const c = map.get(i.halaqaId)
+    if (c) c.n++
+    else map.set(i.halaqaId, { label: i.halaqa, n: 1 })
+  }
+  return [...map].sort((a, b) => a[1].label.localeCompare(b[1].label, 'ar')).map(([value, c]) => ({ value, label: `${c.label} (${c.n})` }))
 }
 
 /** سطرُ الخلاصة: المنتظرون والحلقات وأطولُ انتظار. */

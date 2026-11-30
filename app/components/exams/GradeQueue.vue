@@ -76,9 +76,11 @@ const items = computed<QueueItem[]>(() => shown.value.map((i) => {
     waitDays: i.created_at ? waitDaysBetween(gazaDayOf(i.created_at), today) : null
   }
 }))
-const { filters, update, reset, base, shown: visible, groups, summary, genderItems, showGender, examinerItems, showExaminer, cycleItems, showCycle, active } = useExamQueueFilters(items)
+const { filters, update, reset, base, shown: visible, groups, summary, genderItems, showGender, examinerItems, showExaminer, cycleItems, showCycle, halaqaItems, showHalaqa, active } = useExamQueueFilters(items)
 const cycle = computed({ get: () => filters.value.cycle, set: (v: string) => update({ cycle: v }) })
 const cycleSelect = computed(() => [{ value: 'all', label: 'كلّ الدورات' }, ...cycleItems.value])
+const halaqa = computed({ get: () => filters.value.halaqa ?? 'all', set: (v: string) => update({ halaqa: v }) })
+const halaqaSelect = computed(() => [{ value: 'all', label: 'كلّ الحلقات' }, ...halaqaItems.value])
 /** «في حلقةٍ واحدة» · «في حلقتين» · «في 5 حلقات» · «في 12 حلقة». */
 const halqatText = (n: number) => n === 1 ? ' في حلقةٍ واحدة' : n === 2 ? ' في حلقتين' : n <= 10 ? ` في ${n} حلقات` : ` في ${n} حلقة`
 
@@ -164,6 +166,18 @@ defineExpose({ count: computed(() => items.value.length) })
         :total="base.length"
         @update="update"
       >
+        <div
+          v-if="showHalaqa"
+          class="hf-extra"
+        >
+          <UiSelect
+            v-model="halaqa"
+            :items="halaqaSelect"
+            size="xl"
+            class="w-full"
+            aria-label="الحلقة"
+          />
+        </div>
         <div
           v-if="showCycle"
           class="hf-extra"

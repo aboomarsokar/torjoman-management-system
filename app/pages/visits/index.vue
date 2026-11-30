@@ -4,7 +4,7 @@
  * والإدارةُ (المديران والمديرة ومشرف المشروع) تتابع: الشهرُ والمشرفُ فلتران، و«إنجازُ الزيارات» (المنفّذةُ ÷ زيارتين لكلّ حلقة في الشهر)،
  * وتفاصيلُ كلّ زيارةٍ بسجلّ تغييرات موعدها وأسبابه. ثلاثُ حالات (`visitDisplayStatus`، قرار 2026-10-21):
  * مجدولة، ومتأخّرة (فات موعدُها بلا تنفيذ)، وتمّت (كلُّ منفّذة). والمشرفُ الميدانيّ لا يرى «الزائر» — هو الزائر.
- * الحذفُ لصاحب الزيارة وللمدير الإداري (تنظيف خطأ).
+ * الحذفُ لصاحب الزيارة وللمدير الإداري (تنظيف خطأ)، وللمدير الفنيّ في حلقات البنين — المقفلةَ وغيرَها (2026-11-30).
  * المشرفُ الميداني بلا اتصال (2026-10-29): تُعرض نسخةُ الزيارات من جهازه، وما حفظه من تقييمٍ ينتظر الرفع يظهر في صفّه
  * مقفلاً بشارة «بانتظار الرفع» (الحالةُ والفلاترُ والعدّاداتُ بحالة القاعدة)؛ والجدولةُ والتأجيلُ والحذفُ تحتاج اتصالاً.
  * وفوق الفلاتر شريطُ البحث والقسم الموحّد (`UiHalaqaFilters` بلا المشرف المسنَد — فالمشرفُ هنا الزائر — 2026-11-09).
@@ -162,6 +162,8 @@ function openResult(v: VisitRow) {
 }
 
 // ── حذف ──
+/** الحذف: صاحبُ الزيارة، والمدير الإداري، والمدير الفنيّ (RLS تقصره على حلقات البنين). */
+const canDeleteVisit = (r: VisitRow) => isAdmin.value || isTechnical.value || canEditVisit(r)
 const deleteTarget = ref<VisitRow | null>(null)
 const deleting = ref(false)
 async function confirmDelete() {
@@ -371,7 +373,7 @@ async function confirmDelete() {
               @click="openSchedule(row)"
             />
             <UButton
-              v-if="isAdmin || canEditVisit(row)"
+              v-if="canDeleteVisit(row)"
               color="neutral"
               variant="outline"
               size="sm"
@@ -420,7 +422,7 @@ async function confirmDelete() {
                 @click="openSchedule(row)"
               />
               <UButton
-                v-if="isAdmin || canEditVisit(row)"
+                v-if="canDeleteVisit(row)"
                 class="icon-only"
                 color="neutral"
                 variant="ghost"

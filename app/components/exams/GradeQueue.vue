@@ -7,6 +7,7 @@
  * وفلاترُ القسم والمختبِر المسنَد والبحث والدورة في الشريط الموحّد (`useExamQueueFilters`، في الرابط).
  * المختبِرُ بلا اتصال (2026-10-29): يُعرض الطابورُ من نسخة جهازه، وما رصده ينتظر الرفع في قسمٍ فوقه (لا يُرصد مرّتين)،
  * وما رفضته القاعدةُ في قسمٍ يليه. وسحبُ الترشيح يحتاج اتصالاً.
+ * ويُكشف عددُ البنود (`count`) لعدّاد تبويب «الاختبارات الواردة» في الصفحة (2026-11-30).
  */
 import type { Database } from '~/types/database.types'
 import { cycleSpanLabel, toExamCycle } from '~/utils/exams/cycles'
@@ -102,6 +103,8 @@ const withdrawTarget = ref<WithdrawTarget | null>(null)
 function askWithdraw(r: QueueItem) {
   withdrawTarget.value = { itemId: r.id, studentName: r.name, cycleTitle: r.title }
 }
+
+defineExpose({ count: computed(() => items.value.length) })
 </script>
 
 <template>

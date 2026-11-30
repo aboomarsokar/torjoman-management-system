@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cycleOptions, examinerOptions, filterQueue, groupQueue, queueSummary, waitDaysBetween, waitLabel, waitTone, type QueueFilters, type QueueItem } from './queueGroups'
+import { cycleOptions, examinerOptions, filterQueue, groupQueue, halaqaOptions, queueSummary, waitDaysBetween, waitLabel, waitTone, type QueueFilters, type QueueItem } from './queueGroups'
 
 const item = (o: Partial<QueueItem>): QueueItem => ({
   id: 'x', student: null, name: 'طالب', halaqaId: 'h1', halaqa: 'حلقة أ', gender: 'female', teacher: 'معلمة',
@@ -43,6 +43,14 @@ describe('طابور الرصد مجمّعاً بالحلقة', () => {
     expect(ids({ cycle: 'c2' })).toEqual(['3'])
     expect(ids({ query: 'عسليه' })).toEqual(['1'])
     expect(ids({ query: 'الحلو' })).toEqual(['2'])
+  })
+
+  it('فلترُ الحلقة وخياراتُها بأسمائها وأعدادها (2026-11-30)', () => {
+    const items = [item({ id: '1' }), item({ id: '2', halaqaId: 'h2', halaqa: 'أبو بكر' }), item({ id: '3', halaqaId: 'h2', halaqa: 'أبو بكر' })]
+    const all = { gender: 'all', supervisor: 'all', query: '', cycle: 'all' } as const
+    expect(filterQueue(items, { ...all, halaqa: 'h2' }).map(i => i.id)).toEqual(['2', '3'])
+    expect(filterQueue(items, { ...all, halaqa: 'all' }).map(i => i.id)).toEqual(['1', '2', '3'])
+    expect(halaqaOptions(items)).toEqual([{ value: 'h2', label: 'أبو بكر (2)' }, { value: 'h1', label: 'حلقة أ (1)' }])
   })
 
   it('خياراتُ المختبِر والدورة بأعدادها', () => {

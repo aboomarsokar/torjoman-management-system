@@ -21,6 +21,8 @@ const props = defineProps<{
   submitBlock: string | null
   /** المعتمِدُ في هذه الحلقة (ومشرفُ المشروع مستثنى). */
   canDecide: boolean
+  /** مَن يعيد المُرسَل أو المعتمَد بملاحظة بلا اعتماد (الإداريّ والمديرة للبنات والفنيّ للبنين — 2026-12-01)؛ الغائبُ = `canDecide`. */
+  canReturn?: boolean
   unrecorded: number
   total: number
   loading?: boolean
@@ -42,6 +44,7 @@ const returnOpen = computed({
   }
 })
 const statusKey = computed(() => props.status ?? 'none')
+const mayReturn = computed(() => props.canReturn ?? props.canDecide)
 const showSubmit = computed(() => props.canSubmit && (props.status === null || props.status === 'draft'))
 const submitMessage = computed(() => (props.unrecorded ? `لم يُرصد بعدُ ${props.unrecorded} من ${props.total} طالباً. ` : 'رُصد الطلابُ كلُّهم. ')
   + 'وبعد الإرسال لا يُعدَّل إلا أن يُعيده المعتمِد.')
@@ -125,8 +128,9 @@ async function onReturn(note: string) {
         :ui="{ base: 'rounded-[13px] justify-center font-semibold' }"
         @click="confirmSubmit = true"
       />
-      <template v-if="canDecide && status === 'submitted'">
+      <template v-if="status === 'submitted'">
         <UButton
+          v-if="mayReturn"
           label="إعادة بملاحظة"
           icon="i-lucide-undo-2"
           color="warning"
@@ -137,6 +141,7 @@ async function onReturn(note: string) {
           @click="returnMode = 'return'"
         />
         <UButton
+          v-if="canDecide"
           label="اعتماد"
           icon="i-lucide-badge-check"
           color="success"
@@ -147,7 +152,7 @@ async function onReturn(note: string) {
         />
       </template>
       <UButton
-        v-if="canDecide && status === 'approved'"
+        v-if="mayReturn && status === 'approved'"
         label="إعادة فتح"
         icon="i-lucide-lock-open"
         color="warning"

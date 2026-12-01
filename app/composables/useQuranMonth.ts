@@ -13,7 +13,7 @@ import type { ReportHeader, StudentMonthRow } from '~/utils/quran/month'
 import { fetchMonthInputs, REPORT_COLUMNS } from '~/utils/quran/monthInputs'
 
 // الدوالُّ النقيّة والأنواع تعيش في utils (حدُّ 300 سطر) وتُعاد من هنا لمن يستوردها من الـcomposable
-export { buildStudentRows, canApproveReport, summarizeOutcomes } from '~/utils/quran/month'
+export { buildStudentRows, canApproveReport, canReturnReport, summarizeOutcomes } from '~/utils/quran/month'
 export type { MonthRecord, QuranRecordRow, ReportHeader, StudentMonthRow, BuildRowsInput } from '~/utils/quran/month'
 
 /**
@@ -165,14 +165,29 @@ export function useQuranMonth(halaqaId: Ref<string | null>, year: Ref<number>, m
   const submit = () => setStatus('submitted')
   /** الاعتمادُ بملاحظةٍ اختيارية يراها المعلم (2026-11-02). */
   const approve = (note?: string) => setStatus('approved', note?.trim() || undefined)
-  /** الإعادةُ إلى المسوّدة بملاحظةٍ إلزامية (فارغةٌ تُرفض قبل الطلب). */
-  function returnWithNote(note: string): Promise<boolean> {
+  /**
+   * الإعادةُ إلى المسوّدة بملاحظةٍ إلزامية (فارغةٌ تُرفض قبل الطلب) — بدالّة القاعدة `return_monthly_report` التي تفحص
+   * مَن يعيد (المشرفُ والمديرُ الإداريّ والمديرةُ للبنات والفنيُّ للبنين — 2026-12-01) وتمحو كلمةَ الاعتماد.
+   */
+  async function returnWithNote(note: string): Promise<boolean> {
     const trimmed = note.trim()
+    const current = report.value
     if (!trimmed) {
       handle(new Error('اكتب ملاحظةً توضّح سببَ الإعادة.'))
-      return Promise.resolve(false)
+      return false
     }
-    return setStatus('draft', trimmed)
+    if (!current) return false
+    try {
+      blockIfReadOnly()
+      const { error } = await supabase.rpc('return_monthly_report', { p_report: current.id, p_note: trimmed })
+      if (error) throw error
+      await load()
+      return true
+    } catch (err) {
+      handle(err)
+      await load()
+      return false
+    }
   }
 
   return { report, rows, loading, load, saveRecord, submit, approve, returnWithNote }

@@ -3,7 +3,7 @@
  * وملخّصُ الحلقة، وصلاحيةُ الاعتماد.
  */
 import { describe, expect, it } from 'vitest'
-import { buildStudentRows, canApproveReport, reportStatusPayload, summarizeOutcomes } from './useQuranMonth'
+import { buildStudentRows, canApproveReport, canReturnReport, reportStatusPayload, summarizeOutcomes } from './useQuranMonth'
 import type { StudentMonthRow } from './useQuranMonth'
 import type { ProgramJuz } from '~/utils/quran/position'
 
@@ -235,6 +235,26 @@ describe('canApproveReport', () => {
     for (const r of ['admin_manager', 'women_admin', 'technical_manager', 'teacher', 'project_supervisor', 'examiner', 'student', null]) {
       expect(canApproveReport(r, 'sup1', male)).toBe(false)
     }
+  })
+})
+
+describe('canReturnReport — إعادةُ التقرير إلى المعلّم (2026-12-01)', () => {
+  const male = { gender: 'male' as const, supervisor_id: 'sup1' }
+  const female = { gender: 'female' as const, supervisor_id: 'sup1' }
+  it('المشرفُ لحلقته، والمديرُ الإداريّ لكلّ الحلقات', () => {
+    expect(canReturnReport('field_supervisor', 'sup1', male)).toBe(true)
+    expect(canReturnReport('field_supervisor', 'sup2', male)).toBe(false)
+    expect(canReturnReport('admin_manager', 'a', male)).toBe(true)
+    expect(canReturnReport('admin_manager', 'a', female)).toBe(true)
+  })
+  it('المديرةُ للبنات وحدها، والفنيُّ للبنين وحده', () => {
+    expect(canReturnReport('women_admin', 'w', female)).toBe(true)
+    expect(canReturnReport('women_admin', 'w', male)).toBe(false)
+    expect(canReturnReport('technical_manager', 't', male)).toBe(true)
+    expect(canReturnReport('technical_manager', 't', female)).toBe(false)
+  })
+  it('لا يعيد المعلّمُ ولا مشرفُ المشروع ولا المختبِر', () => {
+    for (const r of ['teacher', 'project_supervisor', 'examiner', 'student', null]) expect(canReturnReport(r, 'sup1', male)).toBe(false)
   })
 })
 

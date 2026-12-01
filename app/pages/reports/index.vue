@@ -7,14 +7,13 @@
  */
 import type { Database } from '~/types/database.types'
 import type { StudentMonthRow } from '~/utils/quran/month'
-import { canApproveReport, summarizeOutcomes } from '~/utils/quran/month'
+import { canApproveReport, canReturnReport, summarizeOutcomes } from '~/utils/quran/month'
 import type { Outcome } from '~/utils/quran/plan'
 import type { RecordInput, ReportStatus } from '~/utils/quran/screen'
 import { EXPORT_HEADERS, canEditMonth, cardAction, defaultPeriod, exportRows, periodFromQuery, visibleRows } from '~/utils/quran/screen'
 
 definePageMeta({ layout: 'dashboard' })
 useSeoMeta({ title: 'الإنجاز القرآني — ترجمان' })
-
 type HalaqaRow = Pick<Database['public']['Tables']['halaqat']['Row'], 'id' | 'name' | 'gender' | 'supervisor_id'>
 
 const supabase = useSupabaseClient<Database>()
@@ -97,10 +96,10 @@ const { report, rows, loading, load, saveRecord, submit, approve, returnWithNote
 watch([halaqaId, year, month], load, { immediate: true })
 
 const status = computed<ReportStatus | null>(() => report.value?.status ?? null)
-// جنسُ الحلقة المجهول لا يمنح المديرةَ الإدارية شيئاً (والقاعدةُ تحكم كذلك)
-const canApproveHere = computed(() => !!halaqa.value && canApproveReport(role.value, profile.value?.id ?? null, {
-  gender: halaqa.value.gender ?? 'male', supervisor_id: halaqa.value.supervisor_id
-}))
+// جنسُ الحلقة المجهول لا يمنح أحداً شيئاً، والإعادةُ بلا اعتماد للإداريّ والمديرة للبنات والفنيّ للبنين (2026-12-01)
+const halaqaScope = computed(() => halaqa.value ? { gender: halaqa.value.gender ?? undefined, supervisor_id: halaqa.value.supervisor_id } : null)
+const canApproveHere = computed(() => !!halaqaScope.value && canApproveReport(role.value, profile.value?.id ?? null, halaqaScope.value))
+const canReturnHere = computed(() => !!halaqaScope.value && canReturnReport(role.value, profile.value?.id ?? null, halaqaScope.value))
 // والمعلّمُ لا يُدخل قبل يوم فتح الإدخال (15 من الشهر — وحارسُ القاعدة كذلك)
 const canEdit = computed(() => canEditMonth({
   readOnly: isReadOnly.value, isTeacher: isTeacher.value, canApprove: canApproveHere.value, status: status.value,
@@ -227,6 +226,7 @@ const pending = computed(() => !role.value || halaqatPending.value || loading.va
           :can-submit="isTeacher && !isReadOnly"
           :submit-block="submitBlock"
           :can-decide="canApproveHere && !isReadOnly"
+          :can-return="canReturnHere && !isReadOnly"
           :unrecorded="summary.unrecorded"
           :total="rows.length"
           :loading="loading"

@@ -167,3 +167,18 @@ export function canApproveReport(
 ): boolean {
   return role === 'field_supervisor' && !!profileId && halaqa.supervisor_id === profileId
 }
+
+/**
+ * مرآةٌ لـ `private.can_return_report_in_halaqa` (طلب المستخدم 2026-12-01): إعادةُ المُرسَل أو المعتمَد إلى المعلّم بملاحظة —
+ * المشرفُ المعتمِد، والمديرُ الإداريّ لكلّ الحلقات، والمديرةُ الإدارية لحلقات البنات، والمديرُ الفنيّ لحلقات البنين.
+ * إعادةٌ لا اعتماد: الاعتمادُ يبقى للمشرف وحده (`canApproveReport`).
+ */
+export function canReturnReport(
+  role: string | null,
+  profileId: string | null,
+  halaqa: { gender?: 'male' | 'female', supervisor_id: string | null }
+): boolean {
+  if (canApproveReport(role, profileId, halaqa)) return true
+  if (role === 'admin_manager') return true
+  return (role === 'women_admin' && halaqa.gender === 'female') || (role === 'technical_manager' && halaqa.gender === 'male')
+}

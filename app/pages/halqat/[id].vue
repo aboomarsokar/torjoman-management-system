@@ -45,7 +45,7 @@ type ReportRow = { id: string, report_month: number, report_year: number, status
 type VisitRow = { id: string, scheduled_at: string, executed_at: string | null, status: string }
 type ExamResultRow = { student_id: string, passed: boolean | null, total_score: number | null, exam_list_item: { exam_cycle_id: number | null } | null }
 
-const { data, pending } = useLazyAsyncData(() => `halqa-detail-${id.value}`, async () => {
+const { data, pending, refresh: refreshHalqa } = useLazyAsyncData(() => `halqa-detail-${id.value}`, async () => {
   const { data: halqa } = await supabase
     .from('halaqat')
     .select('id, name, daily_time, gender, classification, status, teacher:teacher_id(full_name), supervisor:supervisor_id(full_name), examiner:examiner_id(full_name)')
@@ -392,6 +392,7 @@ const today = gazaToday()
       :student-id="examsOf?.id ?? null"
       :student-name="examsOf?.name ?? ''"
       :result-id="null"
+      @changed="refreshHalqa"
     />
   </div>
 </template>

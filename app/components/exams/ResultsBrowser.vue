@@ -151,7 +151,7 @@ const results = computed(() => allResults.value.filter(r =>
 
 const { page: resPage, pageCount: resPageCount, total: resTotal, pageSize: resPageSize, paged: resPaged, resetPage: resetResPage } = usePagination(results, 12)
 // أرقامُ النتائج المعروضة (تتبع فلترَي المشرف والحلقة)
-const stats = computed(() => examResultStats(results.value, EXAM_MAX_TOTAL))
+const stats = computed(() => examResultStats(results.value, EXAM_MAX_TOTAL, fem.value))
 watch([fSupervisor, fHalqa, fParts], resetResPage)
 // تفصيلُ العلامة واختباراتُ الطالب السابقة (طلبا المستخدم 2026-10-22)
 const detailOpen = ref(false)

@@ -48,13 +48,17 @@ export function alertStats(rows: { status: string, severity: string }[]): StatIt
 }
 
 /** نتائجُ الاختبارات: كلُّها، والمجتازون، وغيرُ المجتازين، ونسبةُ الاجتياز، ومتوسّطُ العلامة. */
-export function examResultStats(rows: { passed: boolean | null, total_score: number | null }[], maxTotal: number): StatItem[] {
+export function examResultStats(
+  rows: { studentId: string, passed: boolean | null, total_score: number | null }[], maxTotal: number, female = false
+): StatItem[] {
   const passed = rows.filter(r => r.passed === true).length
   const failed = rows.filter(r => r.passed === false).length
   const scores = rows.map(r => r.total_score).filter((s): s is number => s !== null)
   const decided = passed + failed
+  // عددُ الطلاب المختبَرين في المعروض (طلب المستخدم 2026-12-10) — الطالبُ ذو الاختبارين يُعدّ مرّة، وعددُ النتائج في التسمية الفرعية
+  const students = new Set(rows.map(r => r.studentId)).size
   return [
-    { key: 'all', icon: 'i-lucide-clipboard-list', value: rows.length, label: 'نتيجة اختبار' },
+    { key: 'students', icon: 'i-lucide-users', value: students, label: female ? 'طالبةً مختبَرة' : 'طالباً مختبَراً', sub: `في ${rows.length} نتيجة اختبار` },
     { key: 'passed', icon: 'i-lucide-award', tone: 'green', value: passed, label: 'مجتازاً', ...(decided ? { sub: `${Math.round((passed / decided) * 100)}٪ من المحسوم` } : {}) },
     { key: 'failed', icon: 'i-lucide-rotate-ccw', tone: failed ? 'err' : 'neutral', value: failed, label: 'غيرَ مجتاز (يعيد)' },
     // الرقمُ وحده (كان «87.5 / 99» ينكسر سطرين على الجوال)، والحدُّ في التسمية

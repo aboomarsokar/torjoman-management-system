@@ -377,6 +377,7 @@ const fmtDate = (iso: string) => iso.split('-').reverse().join('-')
       :student-id="detail?.studentId ?? null"
       :student-name="detail?.student ?? ''"
       :result-id="detail?.resultId ?? null"
+      @changed="refresh"
     />
   </div>
 </template>

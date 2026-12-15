@@ -39,7 +39,7 @@ const current = computed(() => (halqat.value ?? []).find(h => h.id === halaqaId.
 
 type Row = { id: string, full_name: string, exams: number, passed: number, last: { score: number | null, passed: boolean | null, date: string } | null }
 type Result = { student_id: string, passed: boolean | null, total_score: number | null, exam_date: string }
-const { data: raw, pending: sPending } = useLazyAsyncData('exam-students-rows', async () => {
+const { data: raw, pending: sPending, refresh: refreshRows } = useLazyAsyncData('exam-students-rows', async () => {
   if (!halaqaId.value) return { studs: [] as { id: string, full_name: string }[], results: [] as Result[] }
   const { data: studs, error } = await supabase.from('students').select('id, full_name')
     .eq('halaqa_id', halaqaId.value).eq('status', 'active').order('full_name')
@@ -203,6 +203,7 @@ const day = (iso: string) => iso.split('-').reverse().join('-')
       :student-id="picked?.id ?? null"
       :student-name="picked?.name ?? ''"
       :result-id="null"
+      @changed="refreshRows"
     />
   </div>
 </template>

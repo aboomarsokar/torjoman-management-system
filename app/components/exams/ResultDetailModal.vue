@@ -4,6 +4,7 @@
  * أعلاه سجلُّ اختبارات الطالب كلُّها (ما يسمح به نطاق الناظر — RLS) بالأحدث، والمختارُ يُفصَّل: ثلاثةُ أسئلةٍ
  * بفروعها (الحفظ والفهم والتدبّر، من 10)، والتجويدُ (من 9)، ومجموعُ كلّ فرعٍ عبر الأسئلة، وحدُّ الاجتياز يومَها،
  * والمختبِرُ وملاحظاتُه. الحسابُ في `utils/examBreakdown.ts`.
+ * «تعديل الدرجات» (2026-12-09) لمن تسمح له `results_update` (`canEditExamResult`)، ثم يُعاد تحميلُ السجلّ.
  */
 import type { Database } from '~/types/database.types'
 import type { ExamCycleRow } from '~/utils/exams/cycles'
@@ -11,12 +12,16 @@ import { toExamCycle } from '~/utils/exams/cycles'
 import { examTargetText } from '~/utils/exams/nomination'
 import { BRANCH_MAX, TAJWEED_MAX, branchTotals, examBreakdown, type ScoreRow } from '~/utils/examBreakdown'
 import { EXAM_MAX_TOTAL } from '~/constants/exams'
+import { canEditExamResult } from '~/utils/exams/scoreForm'
 
 const props = defineProps<{ studentId: string | null, studentName: string, resultId: string | null }>()
 const open = defineModel<boolean>('open', { default: false })
+/** تغيّرت درجاتُ نتيجةٍ — ليُحدّث الأبُ قائمته. */
+const emit = defineEmits<{ changed: [] }>()
 
 const supabase = useSupabaseClient<Database>()
 const { handle } = useErrorHandler()
+const { profile, role } = useProfile()
 
 type HistoryRow = ScoreRow & {
   id: string
@@ -25,7 +30,9 @@ type HistoryRow = ScoreRow & {
   passed: boolean | null
   pass_mark_snapshot: number
   notes: string | null
+  examiner_id: string | null
   examiner: { full_name: string } | null
+  student: { gender: string | null } | null
   exam_list_item: { exam_cycle: ExamCycleRow | null } | null
 }
 
@@ -33,12 +40,10 @@ const history = ref<HistoryRow[]>([])
 const loading = ref(false)
 const selectedId = ref<string | null>(null)
 
-watch([open, () => props.studentId, () => props.resultId], async ([isOpen, sid, rid]) => {
-  if (!isOpen || !sid) return
-  selectedId.value = rid
+async function loadHistory(sid: string) {
   loading.value = true
   const { data, error } = await supabase.from('exam_results')
-    .select('id, exam_date, total_score, passed, pass_mark_snapshot, notes, q1_memorization, q1_understanding, q1_reflection, q2_memorization, q2_understanding, q2_reflection, q3_memorization, q3_understanding, q3_reflection, tajweed_score, examiner:examiner_id(full_name), exam_list_item:exam_list_item_id(exam_cycle:exam_cycle_id(id, stage_number, cycle_number, parts_from, parts_to, surahs_label, sort_order))')
+    .select('id, exam_date, total_score, passed, pass_mark_snapshot, notes, examiner_id, q1_memorization, q1_understanding, q1_reflection, q2_memorization, q2_understanding, q2_reflection, q3_memorization, q3_understanding, q3_reflection, tajweed_score, examiner:examiner_id(full_name), student:students!exam_results_student_id_fkey(gender), exam_list_item:exam_list_item_id(exam_cycle:exam_cycle_id(id, stage_number, cycle_number, parts_from, parts_to, surahs_label, sort_order))')
     .eq('student_id', sid)
     .order('exam_date', { ascending: false })
     .returns<HistoryRow[]>()
@@ -49,6 +54,12 @@ watch([open, () => props.studentId, () => props.resultId], async ([isOpen, sid, 
   }
   history.value = data ?? []
   if (!history.value.some(h => h.id === selectedId.value)) selectedId.value = history.value[0]?.id ?? null
+}
+
+watch([open, () => props.studentId, () => props.resultId], ([isOpen, sid, rid]) => {
+  if (!isOpen || !sid) return
+  selectedId.value = rid
+  loadHistory(sid)
 }, { immediate: true })
 
 const titleOf = (h: HistoryRow) => examTargetText(h.exam_list_item?.exam_cycle ? toExamCycle(h.exam_list_item.exam_cycle) : null)
@@ -57,6 +68,21 @@ const breakdown = computed(() => (selected.value ? examBreakdown(selected.value)
 const branches = computed(() => (selected.value ? branchTotals(selected.value) : []))
 const day = (iso: string) => iso.split('-').reverse().join('-')
 const passedCount = computed(() => history.value.filter(h => h.passed === true).length)
+
+// تعديلُ الدرجات: الزرُّ لمن تسمح له القاعدة، والنافذةُ تُعبّأ بالمختار
+const canEdit = computed(() => !!selected.value && canEditExamResult(role.value, {
+  myId: profile.value?.id,
+  examinerId: selected.value.examiner_id,
+  studentGender: selected.value.student?.gender ?? null
+}))
+const editOpen = ref(false)
+const editTarget = computed(() => selected.value
+  ? { ...selected.value, title: titleOf(selected.value).title, detail: titleOf(selected.value).detail }
+  : null)
+function onEdited() {
+  if (props.studentId) loadHistory(props.studentId)
+  emit('changed')
+}
 </script>
 
 <template>
@@ -130,12 +156,24 @@ const passedCount = computed(() => history.value.filter(h => h.passed === true).
                   </template>
                 </p>
               </div>
-              <span
-                class="rd-total"
-                :class="selected.passed ? 'ok' : 'no'"
-              >
-                <b>{{ breakdown.total }}</b><small>من {{ EXAM_MAX_TOTAL }} · الاجتياز {{ selected.pass_mark_snapshot }}</small>
-              </span>
+              <div class="rd-head-end">
+                <UButton
+                  v-if="canEdit"
+                  label="تعديل الدرجات"
+                  icon="i-lucide-pencil"
+                  color="neutral"
+                  variant="outline"
+                  size="lg"
+                  :ui="{ base: 'rounded-[12px] min-h-11' }"
+                  @click="editOpen = true"
+                />
+                <span
+                  class="rd-total"
+                  :class="selected.passed ? 'ok' : 'no'"
+                >
+                  <b>{{ breakdown.total }}</b><small>من {{ EXAM_MAX_TOTAL }} · الاجتياز {{ selected.pass_mark_snapshot }}</small>
+                </span>
+              </div>
             </header>
 
             <div class="rd-qs">
@@ -186,6 +224,12 @@ const passedCount = computed(() => history.value.filter(h => h.passed === true).
       </div>
     </template>
   </UModal>
+  <ExamsEditResultModal
+    v-model:open="editOpen"
+    :target="editTarget"
+    :student-name="studentName"
+    @saved="onEdited"
+  />
 </template>
 
 <style scoped>
@@ -209,6 +253,7 @@ const passedCount = computed(() => history.value.filter(h => h.passed === true).
 .rd-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rd-detail-head h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
 .rd-detail-head p { margin: 3px 0 0; font-size: 13px; color: var(--ink-2); }
+.rd-head-end { flex: none; display: flex; align-items: center; gap: 10px; }
 .rd-total { flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 14px; border-radius: 12px; color: var(--on-primary); }
 .rd-total.ok { background: var(--green-ink); }
 .rd-total.no { background: var(--err); }
@@ -231,5 +276,6 @@ const passedCount = computed(() => history.value.filter(h => h.passed === true).
 @media (max-width: 560px) {
   .rd-qs { grid-template-columns: 1fr; }
   .rd-item { flex-wrap: wrap; }
+  .rd-detail-head { flex-wrap: wrap; }
 }
 </style>

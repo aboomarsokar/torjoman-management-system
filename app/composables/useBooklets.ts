@@ -1,13 +1,19 @@
 /**
  * أرشيفُ تسليم الملازم للحلقات — جلبُ التسليمات والحلقات، وتسجيلُ تسليمٍ وحذفُه (المديرُ الإداريّ وحده؛
- * ومشرفُ المشروع يقرأ — RLS هي الحَكَم). التحقّقُ نقيٌّ ومختبَر.
+ * ومشرفُ المشروع يقرأ — RLS هي الحَكَم). التحقّقُ نقيٌّ ومختبَر. والتسليمُ لحلقةٍ أو لشخصٍ خارج الكادر باسمه
+ * وسببه (2026-12-15 — قيدُ القاعدة `booklet_deliveries_target_check`).
  */
 import type { Database } from '~/types/database.types'
-import { BOOKLET_COUNT, MAX_BOOKLET_COPIES, MAX_BOOKLET_NOTE } from '~/constants/booklets'
+import { BOOKLET_COUNT, EXTERNAL_REASONS, MAX_BOOKLET_COPIES, MAX_BOOKLET_NOTE, MAX_RECIPIENT_NAME, MIN_RECIPIENT_NAME, type ExternalReason } from '~/constants/booklets'
 import type { DeliveryRow, HalaqaLite } from '~/utils/booklets'
 
+export type DeliveryTarget = 'halaqa' | 'external'
+
 export interface DeliveryDraft {
+  target: DeliveryTarget
   halaqaId: string | undefined
+  recipientName: string
+  recipientReason: ExternalReason | undefined
   booklet: number | undefined
   copies: string
   deliveredOn: string
@@ -16,7 +22,14 @@ export interface DeliveryDraft {
 
 /** خطأُ نموذج التسليم بالعربية، أو null. `today` بصيغة `YYYY-MM-DD`. */
 export function deliveryError(d: DeliveryDraft, today: string): string | null {
-  if (!d.halaqaId) return 'اختر الحلقة.'
+  if (d.target === 'halaqa' && !d.halaqaId) return 'اختر الحلقة.'
+  if (d.target === 'external') {
+    const name = d.recipientName.trim()
+    if (name.length < MIN_RECIPIENT_NAME) return 'اكتب اسم المستلم.'
+    if (name.length > MAX_RECIPIENT_NAME) return `اسم المستلم لا يتجاوز ${MAX_RECIPIENT_NAME} حرفاً.`
+    if (!d.recipientReason || !(d.recipientReason in EXTERNAL_REASONS)) return 'اختر سبب التسليم.'
+    if (d.recipientReason === 'other' && !d.note.trim()) return 'اكتب تفصيل السبب في الملاحظة.'
+  }
   if (!d.booklet || d.booklet < 1 || d.booklet > BOOKLET_COUNT) return 'اختر الملزمة.'
   const copies = Number(d.copies)
   if (!Number.isInteger(copies) || copies < 1) return 'عدد النسخ يجب أن يكون رقماً صحيحاً أكبر من صفر.'
@@ -35,7 +48,7 @@ export function useBooklets() {
 
   const { data: deliveries, pending, refresh } = useLazyAsyncData<DeliveryRow[]>('booklet-deliveries', async () => {
     const { data, error } = await supabase.from('booklet_deliveries')
-      .select('id, halaqa_id, booklet, copies, delivered_on, note')
+      .select('id, halaqa_id, recipient_name, recipient_reason, booklet, copies, delivered_on, note')
       .order('delivered_on', { ascending: false }).order('created_at', { ascending: false })
     if (error) handle(error)
     return data ?? []
@@ -57,8 +70,12 @@ export function useBooklets() {
     }
     busy.value = true
     try {
+      const external = d.target === 'external'
       const { error } = await supabase.from('booklet_deliveries').insert({
-        halaqa_id: d.halaqaId!, booklet: d.booklet!, copies: Number(d.copies), delivered_on: d.deliveredOn, note: d.note.trim() || null
+        halaqa_id: external ? null : d.halaqaId!,
+        recipient_name: external ? d.recipientName.trim() : null,
+        recipient_reason: external ? d.recipientReason! : null,
+        booklet: d.booklet!, copies: Number(d.copies), delivered_on: d.deliveredOn, note: d.note.trim() || null
       })
       if (error) throw error
       toast.add({ title: 'سُجّل التسليم.', color: 'success', icon: 'i-lucide-circle-check' })

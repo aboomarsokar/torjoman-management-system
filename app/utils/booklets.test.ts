@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BOOKLETS } from '~/constants/booklets'
-import { bookletStats, deliveryDate, halaqaBooklets, totalsByBooklet, type DeliveryRow } from './booklets'
+import { bookletStats, deliveryDate, halaqaBooklets, isExternal, totalsByBooklet, type DeliveryRow } from './booklets'
 
-const row = (p: Partial<DeliveryRow>): DeliveryRow => ({ id: 'x', halaqa_id: 'h1', booklet: 1, copies: 1, delivered_on: '2026-10-01', note: null, ...p })
+const row = (p: Partial<DeliveryRow>): DeliveryRow => ({ id: 'x', halaqa_id: 'h1', recipient_name: null, recipient_reason: null, booklet: 1, copies: 1, delivered_on: '2026-10-01', note: null, ...p })
 
 describe('قائمةُ الملازم', () => {
   it('خمسَ عشرةَ ملزمة من 29+30 إلى 1+2', () => {
@@ -50,4 +50,19 @@ describe('التجميع', () => {
 
 it('التاريخُ بالأرقام', () => {
   expect(deliveryDate('2026-10-21')).toBe('21-10-2026')
+})
+
+describe('التسليمُ خارج الكادر', () => {
+  const rows = [
+    row({ halaqa_id: 'h1', booklet: 1, copies: 10 }),
+    row({ halaqa_id: null, recipient_name: 'مسجد النور', recipient_reason: 'mosque', booklet: 1, copies: 5 })
+  ]
+  it('يدخل في النسخ لا في الحلقات', () => {
+    expect(isExternal(rows[1]!)).toBe(true)
+    expect(totalsByBooklet(rows)[0]).toMatchObject({ copies: 15, halaqat: 1 })
+    expect(halaqaBooklets(rows, [{ id: 'h1', name: 'النور', status: 'active' }])[0]).toMatchObject({ total: 10 })
+    const s = bookletStats(rows, 3)
+    expect(s.map(x => x.value)).toEqual([15, 2, 1, 1])
+    expect(s[0]!.sub).toBe('منها 5 خارج الكادر')
+  })
 })

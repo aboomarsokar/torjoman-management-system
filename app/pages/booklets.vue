@@ -3,11 +3,12 @@
  * أرشيفُ الملازم (طلب المستخدم 2026-10-21) — ما استلمته كلُّ حلقةٍ من ملازم المشروع الخمسَ عشرة
  * (الجزء 29 + 30 … 1 + 2) بنُسخها وتواريخها، لإحصاء العدد. المديرُ الإداريّ يسجّل ويحذف، ومشرفُ المشروع
  * يقرأ (RLS على `booklet_deliveries`). العروض: حسب الحلقة · حسب الملزمة · السجلّ · الطلبات · المخزون (2026-10-28 —
- * رصيدُ كلّ ملزمةٍ يُخصم مع التسليم، والتسليمُ يُرفض إن لم يكفِ، وتنبيهٌ عند قرب النفاد).
+ * رصيدُ كلّ ملزمةٍ يُخصم مع التسليم، والتسليمُ يُرفض إن لم يكفِ، وتنبيهٌ عند قرب النفاد) · خارج الكادر (2026-12-15 —
+ * ما سُلّم لشخصٍ أو جهةٍ خارج الكادر باسمه وسببه).
  */
 import type { DeliveryDraft } from '~/composables/useBooklets'
 import type { DeliveryRow } from '~/utils/booklets'
-import { bookletStats, halaqaBooklets, totalsByBooklet } from '~/utils/booklets'
+import { bookletStats, halaqaBooklets, isExternal, totalsByBooklet } from '~/utils/booklets'
 import type { StockAction, StockDraft, StockMove } from '~/composables/useBookletStock'
 import { stockItems } from '~/utils/bookletStock'
 import { bookletReadyDraft } from '~/utils/chatDrafts'
@@ -17,7 +18,7 @@ import type { BookletRequest } from '~/composables/useBookletRequests'
 definePageMeta({ layout: 'dashboard' })
 useSeoMeta({ title: 'أرشيف الملازم — ترجمان' })
 
-type View = 'halaqa' | 'booklet' | 'log' | 'requests' | 'stock'
+type View = 'halaqa' | 'booklet' | 'log' | 'external' | 'requests' | 'stock'
 
 const { role, isAdmin, isReadOnly } = usePermissions()
 const canView = computed(() => isAdmin.value || isReadOnly.value)
@@ -61,7 +62,7 @@ async function saveMove(id: string, note: string, movedOn: string | null) {
 
 const route = useRoute()
 // يفتح على «الطلبات» افتراضاً (طلب المستخدم 2026-10-31)، و`?view=` يختار غيرَه
-const VIEWS: View[] = ['halaqa', 'booklet', 'log', 'requests', 'stock']
+const VIEWS: View[] = ['halaqa', 'booklet', 'log', 'external', 'requests', 'stock']
 const view = ref<View>(VIEWS.find(v => v === route.query.view) ?? 'requests')
 /** عروضُ الصفحة تبويباتٍ مقطّعةً بأيقوناتها (طلب المستخدم 2026-10-28: بدل شرائح الفلترة)؛ والطلباتُ والمخزونُ أوّلاً (2026-10-31). */
 const viewTabs = computed<SegmentTab<View>[]>(() => [
@@ -69,8 +70,12 @@ const viewTabs = computed<SegmentTab<View>[]>(() => [
   { key: 'stock', label: 'المخزون', icon: 'i-lucide-package', count: lowCount.value || undefined },
   { key: 'halaqa', label: 'حسب الحلقة', icon: 'i-lucide-users-round' },
   { key: 'booklet', label: 'حسب الملزمة', icon: 'i-lucide-book-copy' },
-  { key: 'log', label: 'السجلّ', icon: 'i-lucide-history', count: deliveries.value.length }
+  { key: 'log', label: 'السجلّ', icon: 'i-lucide-history', count: deliveries.value.length },
+  { key: 'external', label: 'خارج الكادر', icon: 'i-lucide-user-round', count: externalRows.value.length || undefined }
 ])
+const externalRows = computed(() => deliveries.value.filter(isExternal))
+/** اسمُ المستلم خارج الكادر لكلّ تسليم — لحركات المخزون التي لا حلقةَ لها. */
+const recipientNames = computed(() => Object.fromEntries(externalRows.value.map(r => [r.id, r.recipient_name ?? ''])))
 
 const stats = computed(() => bookletStats(deliveries.value, halaqat.value.length))
 const byHalaqa = computed(() => halaqaBooklets(deliveries.value, halaqat.value))
@@ -98,7 +103,7 @@ async function confirmDelete() {
 <template>
   <div
     class="booklets"
-    :class="{ fit: view === 'log' && deliveries.length > 0 }"
+    :class="{ fit: (view === 'log' && deliveries.length > 0) || (view === 'external' && externalRows.length > 0) }"
   >
     <UiPageHeader
       title="أرشيف الملازم"
@@ -160,6 +165,7 @@ async function confirmDelete() {
           :items="items"
           :moves="moves"
           :halaqa-names="halaqaNames"
+          :recipient-names="recipientNames"
           :can-edit="isAdmin"
           @act="openStock"
           @edit="openEdit"
@@ -179,14 +185,15 @@ async function confirmDelete() {
         />
         <template v-else>
           <UiEmptyState
-            v-if="!deliveries.length"
-            icon="i-lucide-package"
-            title="لا تسليمات بعد"
-            :description="isAdmin ? 'سجّل أوّل تسليم بزرّ «تسليم جديد».' : 'لم يُسجَّل تسليمٌ بعد.'"
+            v-if="!(view === 'external' ? externalRows : deliveries).length"
+            :icon="view === 'external' ? 'i-lucide-user-round' : 'i-lucide-package'"
+            :title="view === 'external' ? 'لا تسليمات خارج الكادر' : 'لا تسليمات بعد'"
+            :description="isAdmin ? 'سجّل تسليماً بزرّ «تسليم جديد».' : 'لم يُسجَّل تسليمٌ بعد.'"
           />
           <BookletsLog
             v-else
-            :rows="deliveries"
+            :key="view"
+            :rows="view === 'external' ? externalRows : deliveries"
             :halaqa-names="halaqaNames"
             :teacher-names="teacherNames"
             :can-delete="isAdmin"

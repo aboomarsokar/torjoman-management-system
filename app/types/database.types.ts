@@ -322,9 +322,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           delivered_on: string
-          halaqa_id: string
+          halaqa_id: string | null
           id: string
           note: string | null
+          recipient_name: string | null
+          recipient_reason: string | null
         }
         ComputedFields: never
         Insert: {
@@ -333,9 +335,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           delivered_on?: string
-          halaqa_id: string
+          halaqa_id?: string | null
           id?: string
           note?: string | null
+          recipient_name?: string | null
+          recipient_reason?: string | null
         }
         Update: {
           booklet?: number
@@ -343,9 +347,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           delivered_on?: string
-          halaqa_id?: string
+          halaqa_id?: string | null
           id?: string
           note?: string | null
+          recipient_name?: string | null
+          recipient_reason?: string | null
         }
         Relationships: [
           {

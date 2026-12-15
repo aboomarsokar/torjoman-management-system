@@ -1,13 +1,17 @@
 /**
  * منطقُ أرشيف الملازم النقيّ: التجميعُ حسب الملزمة وحسب الحلقة، وأرقامُ الرأس، وعرضُ التاريخ.
- * الصفوفُ من `booklet_deliveries` كما تُجلب (تسليمٌ لكلّ صفّ، والتسليمُ يتكرّر).
+ * الصفوفُ من `booklet_deliveries` كما تُجلب (تسليمٌ لكلّ صفّ، والتسليمُ يتكرّر). والتسليمُ خارج الكادر (بلا حلقة،
+ * باسم مستلمه وسببه — 2026-12-15) يدخل في مجموع النسخ وحده، لا في أرقام الحلقات.
  */
 import type { StatItem } from '~/components/ui/StatStrip.vue'
-import { BOOKLETS } from '~/constants/booklets'
+import { BOOKLETS, type ExternalReason } from '~/constants/booklets'
 
 export type DeliveryRow = {
   id: string
-  halaqa_id: string
+  /** null = تسليمٌ خارج الكادر. */
+  halaqa_id: string | null
+  recipient_name: string | null
+  recipient_reason: ExternalReason | string | null
   booklet: number
   copies: number
   delivered_on: string
@@ -52,7 +56,7 @@ export function totalsByBooklet(rows: DeliveryRow[]): BookletTotal[] {
       no: b.no,
       label: b.label,
       copies: mine.reduce((s, r) => s + r.copies, 0),
-      halaqat: new Set(mine.map(r => r.halaqa_id)).size
+      halaqat: new Set(mine.flatMap(r => (r.halaqa_id ? [r.halaqa_id] : []))).size
     }
   })
 }
@@ -71,14 +75,18 @@ export function halaqaBooklets(rows: DeliveryRow[], halaqat: HalaqaLite[]): Hala
 
 /** أرقامُ رأس الأرشيف: مجموعُ النسخ، والتسليمات، والحلقاتُ المستلِمة، والملازمُ الموزَّعة. */
 export function bookletStats(rows: DeliveryRow[], halaqatCount: number): StatItem[] {
-  const served = new Set(rows.map(r => r.halaqa_id)).size
+  const served = new Set(rows.flatMap(r => (r.halaqa_id ? [r.halaqa_id] : []))).size
+  const outside = rows.filter(isExternal).reduce((s, r) => s + r.copies, 0)
   return [
-    { key: 'copies', icon: 'i-lucide-book-copy', value: rows.reduce((s, r) => s + r.copies, 0), label: 'نسخةً مسلَّمة' },
+    { key: 'copies', icon: 'i-lucide-book-copy', value: rows.reduce((s, r) => s + r.copies, 0), label: 'نسخةً مسلَّمة', ...(outside ? { sub: `منها ${outside} خارج الكادر` } : {}) },
     { key: 'deliveries', icon: 'i-lucide-package-check', value: rows.length, label: 'تسليماً', tone: 'neutral' },
     { key: 'halaqat', icon: 'i-lucide-book-open', value: served, label: 'حلقةً استلمت', sub: `من ${halaqatCount}`, tone: 'green' },
     { key: 'booklets', icon: 'i-lucide-layers', value: new Set(rows.map(r => r.booklet)).size, label: 'ملزمةً وُزِّعت', sub: `من ${BOOKLETS.length}`, tone: 'neutral' }
   ]
 }
+
+/** تسليمٌ لشخصٍ خارج الكادر (لا حلقة). */
+export const isExternal = (r: Pick<DeliveryRow, 'halaqa_id'>) => r.halaqa_id === null
 
 /** تاريخُ التسليم بالأرقام `DD-MM-YYYY` من نصّ التاريخ مباشرةً (بلا منطقةٍ زمنيّة). */
 export function deliveryDate(iso: string): string {

@@ -7,7 +7,14 @@ import type { StockAction, StockMove } from '~/composables/useBookletStock'
 import { BOOKLETS } from '~/constants/booklets'
 import type { StockItem, StockLevel } from '~/utils/bookletStock'
 
-defineProps<{ items: StockItem[], moves: StockMove[], halaqaNames: Record<string, string>, canEdit: boolean }>()
+defineProps<{
+  items: StockItem[]
+  moves: StockMove[]
+  halaqaNames: Record<string, string>
+  /** اسمُ المستلم خارج الكادر لكلّ تسليم (2026-12-15) — لحركةٍ بلا حلقة. */
+  recipientNames: Record<string, string>
+  canEdit: boolean
+}>()
 const emit = defineEmits<{ act: [booklet: number, action: StockAction], edit: [move: StockMove] }>()
 
 const LEVEL: Record<StockLevel, { label: string, color: 'error' | 'warning' | 'success' | 'neutral' }> = {
@@ -97,7 +104,7 @@ const when = (day: string) => day.split('-').reverse().map(Number).join('/')
           >{{ m.delta > 0 ? `+${m.delta}` : m.delta }}</span>
           <span class="w">
             <b>{{ REASON[m.reason] ?? m.reason }} · {{ labelOf(m.booklet) }}</b>
-            <small>{{ when(m.moved_on) }}<template v-if="m.halaqa_id && halaqaNames[m.halaqa_id]"> · {{ halaqaNames[m.halaqa_id] }}</template><template v-if="m.note"> · {{ m.note }}</template></small>
+            <small>{{ when(m.moved_on) }}<template v-if="m.halaqa_id && halaqaNames[m.halaqa_id]"> · {{ halaqaNames[m.halaqa_id] }}</template><template v-else-if="m.delivery_id && recipientNames[m.delivery_id]"> · {{ recipientNames[m.delivery_id] }} (خارج الكادر)</template><template v-if="m.note"> · {{ m.note }}</template></small>
           </span>
           <span class="b">الرصيد {{ m.balance_after }}</span>
           <UButton

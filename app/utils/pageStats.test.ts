@@ -44,12 +44,15 @@ describe('alertStats', () => {
 describe('examResultStats', () => {
   it('المجتازون ونسبتُهم من المحسوم وغيرُ المجتازين ومتوسّطُ العلامة', () => {
     const items = examResultStats([
-      { passed: true, total_score: 90 },
-      { passed: false, total_score: 60 },
-      { passed: true, total_score: 85 },
-      { passed: null, total_score: null }
+      { studentId: 's1', passed: true, total_score: 90 },
+      { studentId: 's2', passed: false, total_score: 60 },
+      { studentId: 's1', passed: true, total_score: 85 },
+      { studentId: 's3', passed: null, total_score: null }
     ], 99)
-    expect(values(items)).toEqual({ all: 4, passed: 2, failed: 1, avg: '78.3' })
+    expect(values(items)).toEqual({ students: 3, passed: 2, failed: 1, avg: '78.3' })
+    expect(items.find(i => i.key === 'students')?.label).toBe('طالباً مختبَراً')
+    expect(items.find(i => i.key === 'students')?.sub).toBe('في 4 نتيجة اختبار')
+    expect(examResultStats([], 99, true).find(i => i.key === 'students')?.label).toBe('طالبةً مختبَرة')
     expect(items.find(i => i.key === 'avg')?.label).toBe('متوسّطُ العلامة من 99')
     expect(items.find(i => i.key === 'passed')?.sub).toBe('67٪ من المحسوم')
   })

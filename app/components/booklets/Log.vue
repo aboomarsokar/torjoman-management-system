@@ -2,9 +2,10 @@
 /**
  * سجلُّ تسليمات الملازم جدولاً مرقّماً بصفحات (طلب المستخدم 2026-10-28) — الأحدثُ أوّلاً: التاريخُ والحلقةُ والملزمةُ
  * والنسخُ والملاحظة، وبطاقاتٌ على الجوال. زرُّ الحذف للمدير الإداري وحده (لتسليمٍ سُجّل خطأً) — والتأكيدُ في الصفحة.
- * وبحثٌ باسم المعلّم أو الحلقة (طلب المستخدم 2026-11-01)، واسمُ المعلّم تحت الحلقة.
+ * وبحثٌ باسم المعلّم أو الحلقة (طلب المستخدم 2026-11-01)، واسمُ المعلّم تحت الحلقة. والتسليمُ خارج الكادر (2026-12-15)
+ * يظهر باسم مستلمه وشارة «خارج الكادر» وسببِه في مكان الحلقة، ويُبحث باسمه.
  */
-import { BOOKLETS } from '~/constants/booklets'
+import { BOOKLETS, EXTERNAL_REASONS, type ExternalReason } from '~/constants/booklets'
 import type { DeliveryRow } from '~/utils/booklets'
 import { deliveryDate } from '~/utils/booklets'
 import { matchesSearch } from '~/utils/search'
@@ -20,10 +21,13 @@ const emit = defineEmits<{ delete: [row: DeliveryRow] }>()
 
 const PAGE_SIZE = 12
 const query = ref('')
+const reasonOf = (r: DeliveryRow) => EXTERNAL_REASONS[r.recipient_reason as ExternalReason] ?? ''
 const all = computed(() => props.rows.map(r => ({
   ...r,
-  halaqa: props.halaqaNames[r.halaqa_id] ?? '—',
-  teacher: props.teacherNames[r.halaqa_id] ?? '',
+  external: r.halaqa_id === null,
+  halaqa: r.halaqa_id ? props.halaqaNames[r.halaqa_id] ?? '—' : r.recipient_name ?? '—',
+  teacher: r.halaqa_id ? props.teacherNames[r.halaqa_id] ?? '' : '',
+  reason: r.halaqa_id ? '' : reasonOf(r),
   bookletLabel: BOOKLETS[r.booklet - 1]?.label ?? `الملزمة ${r.booklet}`
 })))
 const items = computed(() => all.value.filter(r => matchesSearch(query.value, r.teacher, r.halaqa)))
@@ -33,7 +37,7 @@ const seq = (index: number) => (page.value - 1) * pageSize + index + 1
 const columns = computed(() => [
   { key: 'num', label: '#' },
   { key: 'date', label: 'التاريخ' },
-  { key: 'halaqa', label: 'الحلقة' },
+  { key: 'halaqa', label: 'المستلم' },
   { key: 'bookletLabel', label: 'الملزمة' },
   { key: 'copies', label: 'النسخ', align: 'center' as const },
   { key: 'note', label: 'ملاحظة' },
@@ -45,7 +49,7 @@ const columns = computed(() => [
   <div class="log">
     <UiSearchField
       v-model="query"
-      placeholder="ابحث باسم المعلّم أو الحلقة"
+      placeholder="ابحث باسم المعلّم أو الحلقة أو المستلم"
       :shown="items.length"
       :total="all.length"
       class="log-search"
@@ -54,7 +58,7 @@ const columns = computed(() => [
       v-if="!items.length"
       icon="i-lucide-search-x"
       title="لا تسليماتٍ مطابقة"
-      description="جرّب جزءاً من اسم المعلّم أو الحلقة."
+      description="جرّب جزءاً من اسم المعلّم أو الحلقة أو المستلم."
     >
       <UButton
         label="مسح البحث"
@@ -87,6 +91,10 @@ const columns = computed(() => [
             v-if="row.teacher"
             class="muted"
           >{{ row.teacher }}</span>
+          <span
+            v-else-if="row.external"
+            class="muted"
+          ><span class="ext">خارج الكادر</span> {{ row.reason }}</span>
         </div>
       </template>
       <template #bookletLabel="{ row }">
@@ -114,6 +122,7 @@ const columns = computed(() => [
           :subtitle="deliveryDate(row.delivered_on)"
           subtitle-dir="ltr"
           :fields="[
+            ...(row.external ? [{ label: 'خارج الكادر', value: row.reason }] : []),
             { label: 'الملزمة', value: row.bookletLabel },
             { label: 'النسخ', value: String(row.copies) },
             ...(row.note ? [{ label: 'ملاحظة', value: row.note }] : [])
@@ -163,6 +172,7 @@ const columns = computed(() => [
 .hq { display: flex; flex-direction: column; line-height: 1.45; }
 .halaqa { color: var(--ink); font-weight: 600; }
 .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-ink); font-size: 13px; white-space: nowrap; }
+.ext { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--green-soft); color: var(--green-ink); font-size: 12px; font-weight: 600; }
 .copies { color: var(--navy); font-size: 16px; font-weight: 600; }
 .note { color: var(--ink-3); font-size: 13px; }
 </style>

@@ -28,3 +28,17 @@ export const MAX_BOOKLET_COPIES = 1000
 export const MAX_BOOKLET_NOTE = 300
 /** أقصى طول سبب إلغاء طلب الملازم (قيدُ القاعدة). */
 export const MAX_CANCEL_REASON = 200
+
+/** أسبابُ التسليم لشخصٍ خارج الكادر (قيدُ القاعدة `booklet_deliveries_recipient_reason_check` — 2026-12-15). */
+export const EXTERNAL_REASONS = {
+  gift: 'إهداء',
+  mosque: 'مسجد أو مركز تحفيظ',
+  sponsor: 'جهة داعمة أو زائر',
+  parent: 'وليّ أمر',
+  replacement: 'تعويض نسخة تالفة أو مفقودة',
+  other: 'أخرى'
+} as const
+export type ExternalReason = keyof typeof EXTERNAL_REASONS
+/** حدّا اسم المستلم الخارجيّ (قيدُ القاعدة). */
+export const MIN_RECIPIENT_NAME = 2
+export const MAX_RECIPIENT_NAME = 120

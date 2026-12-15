@@ -6,7 +6,7 @@ import type { Database } from '~/types/database.types'
 import {
   BOOKLET_REQUEST_STATUS_LABELS, SECTION_LABELS, STOCK_REASON_LABELS, STUDENT_REQUEST_KIND_LABELS, STUDENT_REQUEST_STATUS_LABELS
 } from '~/constants/dataExport'
-import { BOOKLETS } from '~/constants/booklets'
+import { BOOKLETS, EXTERNAL_REASONS, type ExternalReason } from '~/constants/booklets'
 import { STAFF_ROLE_LABELS } from '~/constants/announcements'
 import { dmy } from './people'
 import type { Ctx } from './admin'
@@ -31,10 +31,12 @@ export function deliveriesSheet(rows: DeliveryRow[], c: Ctx): SheetSpec {
     name: 'تسليمات الملازم',
     columns: [
       { header: 'التاريخ', key: 'date', width: 11 }, { header: 'الحلقة', key: 'halaqa', width: 22 }, { header: 'المعلّم', key: 'teacher', width: 24 },
+      { header: 'مستلمٌ خارج الكادر', key: 'recipient', width: 24 }, { header: 'السبب', key: 'reason', width: 18 },
       { header: 'الملزمة', key: 'booklet', width: 14 }, { header: 'النسخ', key: 'copies', width: 7 }, { header: 'ملاحظة', key: 'note', width: 26 }
     ],
     rows: newestFirst(rows, r => r.delivered_on).map(d => ({
-      date: dmy(d.delivered_on), halaqa: halaqaOf(c, d.halaqa_id), teacher: nameOf(c, c.halaqat.get(d.halaqa_id)?.teacher_id),
+      date: dmy(d.delivered_on), halaqa: halaqaOf(c, d.halaqa_id), teacher: d.halaqa_id ? nameOf(c, c.halaqat.get(d.halaqa_id)?.teacher_id) : '',
+      recipient: d.recipient_name ?? '', reason: d.recipient_reason ? EXTERNAL_REASONS[d.recipient_reason as ExternalReason] ?? d.recipient_reason : '',
       booklet: label(d.booklet), copies: d.copies, note: d.note
     }))
   }
